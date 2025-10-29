@@ -2,21 +2,14 @@
 <html lang="es">
 <head>
   <meta charset="utf-8" />
-  <title>Visor 3D Anaglifo • Presentación</title>
+  <title>Anaglifo en 3D </title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <!-- Bootstrap 5 (CDN) -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 
-  <!-- Iconos (opcional) -->
+  <!-- Iconos -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
-
-  <!-- Estilos propios -->
-  <link rel="stylesheet" href="css/main.css">
-
-  <!-- Favicon minimal -->
-  <link rel="icon" type="image/svg+xml"
-    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230b1020'/%3E%3Cpath d='M18 46L32 18l14 28' fill='none' stroke='%239ad1ff' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
 
   <!-- Importmap: three.js + addons desde CDN -->
   <script type="importmap">
@@ -27,39 +20,115 @@
       }
     }
   </script>
+
+  <style>
+    :root{
+      --card-gap: 1rem;
+      --card-max-width: 1120px;
+    }
+
+    html,body{
+      height:100%;
+      margin:0;
+      background:#0b1020;
+    }
+
+    /* Contenedor central: ocupa toda la pantalla y centra la card */
+    main.container-full {
+      min-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:1rem;
+      box-sizing:border-box;
+    }
+
+    /* Card centrada y con altura máxima para que todo entre en pantalla */
+    .card.visor-card{
+      width:100%;
+      max-width:var(--card-max-width);
+      display:flex;
+      flex-direction:column;
+      /* ocupamos casi toda la altura de la ventana menos márgenes */
+      max-height: calc(100vh - 2rem);
+      border-radius: .5rem;
+      overflow: hidden;
+    }
+
+    /* El cuerpo toma todo el espacio disponible y evita scroll interno */
+    .card-body.visor-body{
+      display:flex;
+      flex-direction:column;
+      flex:1 1 auto;
+      padding:0;
+      min-height:0; /* importante para que flex children se reduzcan correctamente */
+    }
+
+    /* El visor (ratio) se expande ocupando todo el espacio disponible dentro de card-body */
+    #viewerWrap{
+      flex:1 1 auto;
+      min-height:0;
+      display:block;
+      background:linear-gradient(180deg,#0b1020 0%, #111428 100%);
+    }
+
+    #viewer{
+      width:100%;
+      height:100%;
+      display:block;
+      position:relative;
+      z-index:0;
+    }
+
+    /* Footer de la card y footer de dev: mantienen altura fija para cálculo visual */
+    .card-footer.fixed-footer{
+      padding:.65rem 1rem;
+    }
+
+    .card-dev-footer {
+      border-top: 1px solid rgba(255,255,255,0.04);
+      background: linear-gradient(0deg, rgba(255,255,255,0.02), rgba(255,255,255,0));
+      padding:.5rem 1rem;
+    }
+
+    /* Evitar que el documento general haga scroll por encima del layout */
+    @media (max-height:600px){
+      /* en pantallas muy pequeñas permitimos algo de scroll */
+      main.container-full { align-items:flex-start; padding-top:.5rem; padding-bottom:.5rem; }
+      .card.visor-card { max-height: calc(100vh - 1rem); }
+    }
+  </style>
 </head>
-<body class="bg-body-tertiary">
+<body>
 
   <nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm">
     <div class="container">
       <a class="navbar-brand fw-semibold" href="#">
-        <i class="bi bi-vr"></i> Visor 3D Anaglifo
+        <i class="bi bi-vr"></i>Anaglifo en 3D
       </a>
     </div>
   </nav>
 
-  <main class="container my-4">
-    <div class="card shadow-lg border-0 overflow-hidden">
+  <main class="container-full">
+    <div class="card visor-card shadow-lg border-0 overflow-hidden">
       <div class="card-header d-flex align-items-center justify-content-between bg-dark text-white">
         <div>
-          <h5 class="mb-0">Demostración 3D — Capoeira</h5>
-          <small class="text-white-50">Presentación con anaglifo (rojo/cian) y controles de reproducción</small>
+          <h5 class="mb-0">Anaglifo en 3D</h5>
+          
         </div>
         <div class="d-none d-md-flex gap-2">
-          <span class="badge text-bg-secondary">Anaglyph</span>
-          <span class="badge text-bg-secondary">OrbitControls</span>
-          <span class="badge text-bg-secondary">FBX</span>
+        
         </div>
       </div>
 
-      <div class="card-body p-0">
-        <!-- Contenedor responsivo del visor -->
-        <div id="viewerWrap" class="ratio ratio-16x9 bg-dark-subtle">
-          <div id="viewer" class="w-100 h-100"></div>
+      <div class="card-body visor-body">
+        <!-- Contenedor responsivo del visor: ocupa todo el espacio entre header y footers -->
+        <div id="viewerWrap" class="">
+          <div id="viewer"></div>
         </div>
       </div>
 
-      <div class="card-footer bg-light">
+      <div class="card-footer fixed-footer bg-light">
         <div class="row g-2 align-items-center">
           <div class="col-12 col-lg-auto d-flex gap-2">
             <button id="btnPlayPause" class="btn btn-primary">
@@ -71,9 +140,7 @@
             </div>
             <div class="form-check ms-2">
               <input class="form-check-input" type="checkbox" value="" id="chkAnaglyph" checked>
-              <label class="form-check-label" for="chkAnaglyph">
-                Anaglifo ON
-              </label>
+              <label class="form-check-label" for="chkAnaglyph">Anaglifo ON</label>
             </div>
           </div>
 
@@ -88,13 +155,30 @@
           </div>
         </div>
       </div>
+
+      <!-- Pie de página del programador dentro de la card (fijo pero parte de la card) -->
+      <div class="card-dev-footer text-muted small d-flex flex-column flex-sm-row align-items-start align-items-sm-center gap-2">
+        <div><strong>Programador:</strong> Jocelyn Ramírez Pérez</div>
+        <div class="ms-sm-3"><strong>Rol:</strong> Desarrollador</div>
+        <div class="ms-sm-3"><strong>Repo:</strong>
+          <a href="git remote add origin https://github.com/Jocelyn-Rmz/anaglifo-3D.git" target="_blank" rel="noopener noreferrer">github.com/Jocelyn-Rmz/anaglifo-3D</a>
+        </div>
+        <div class="ms-sm-auto text-end">
+          <span class="text-muted">Fecha: <span id="devDate"></span></span>
+        </div>
+      </div>
     </div>
   </main>
 
-  <!-- Bootstrap JS (opcional, para componentes) -->
+  <!-- Bootstrap JS -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
 
   <!-- App -->
   <script type="module" src="js/main.js"></script>
+
+  <script>
+    // fecha automática para el pie
+    document.getElementById('devDate').textContent = new Date().toLocaleDateString();
+  </script>
 </body>
 </html>

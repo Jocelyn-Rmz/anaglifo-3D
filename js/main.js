@@ -3,10 +3,8 @@ import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { AnaglyphEffect } from 'three/addons/effects/AnaglyphEffect.js';
 
-// Ruta del modelo con animación embebida
+// Ajusta esta ruta a tu modelo real
 const MODEL_WITH_ANIM = new URL('../assets/models/Strut Walking.fbx', import.meta.url).href;
-
-// Skybox desde CDN (Pisa)
 const SKYBOX_CDN = 'https://threejs.org/examples/textures/cube/pisa/';
 
 // DOM
@@ -18,7 +16,7 @@ const btnFaster = document.getElementById('btnFaster');
 const chkAnaglyph = document.getElementById('chkAnaglyph');
 const selClip = document.getElementById('selClip');
 
-// Three.js core
+// Three core
 let scene, camera, renderer, orbit, effect;
 let useAnaglyph = true;
 
@@ -27,27 +25,36 @@ let mixer = null, activeAction = null, clips = [];
 const clock = new THREE.Clock();
 let modelRoot = null;
 
-// Start
 init();
 
 async function init(){
+  // Escena y fondo
   scene = new THREE.Scene();
   const cube = await loadSkybox(SKYBOX_CDN).catch(()=>null);
   scene.background = cube || new THREE.Color(0x0b1020);
 
+  // Cámara
   camera = new THREE.PerspectiveCamera(60, 16/9, 0.01, 200);
   camera.position.set(0, 1.6, 6);
 
   addLights();
   addGround();
 
-  renderer = new THREE.WebGLRenderer({ antialias:true });
+  // Renderer
+  renderer = new THREE.WebGLRenderer({ antialias:true, alpha:false });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  // importante: asegurar estilo correcto del canvas
+  renderer.domElement.style.display = 'block';
+  renderer.domElement.style.width = '100%';
+  renderer.domElement.style.height = '100%';
   viewer.appendChild(renderer.domElement);
 
+  // Efecto anaglifo
   effect = new AnaglyphEffect(renderer);
 
+  // Controles
   orbit = new OrbitControls(camera, renderer.domElement);
   orbit.enableDamping = true;
   orbit.dampingFactor = 0.08;
@@ -55,18 +62,21 @@ async function init(){
   orbit.minDistance = 1.2;
   orbit.maxDistance = 30;
   orbit.target.set(0, 1.2, 0);
+  orbit.maxPolarAngle = Math.PI * 0.9;
+  orbit.minPolarAngle = Math.PI * 0.15;
 
-  // Responsive al card
+  // Primera redimensión (asegura tamaño inicial correcto)
   resizeToContainer();
-  window.addEventListener('resize', resizeToContainer);
+  // Recalcular cuando cambia tamaño de ventana
+  window.addEventListener('resize', resizeToContainer, { passive:true });
 
-  // Modelo + animación
+  // Cargar modelo y animaciones
   await loadCharacterWithEmbeddedAnimation();
 
-  // UI
+  // UI wiring
   wireUI();
 
-  // Loop
+  // start loop
   renderer.setAnimationLoop(tick);
 }
 
@@ -127,12 +137,15 @@ function addGround(){
 }
 
 function resizeToContainer(){
-  const w = wrap.clientWidth;
-  const h = wrap.clientHeight;
+  // important: wrap must have computed size (flex child)
+  const rect = wrap.getBoundingClientRect();
+  const w = Math.max(10, Math.floor(rect.width));
+  const h = Math.max(10, Math.floor(rect.height));
+  if (!camera || !renderer) return;
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   renderer.setSize(w, h, false);
-  effect.setSize(w, h);
+  if (effect && typeof effect.setSize === 'function') effect.setSize(w, h);
 }
 
 function loadSkybox(base){
@@ -155,6 +168,7 @@ async function loadCharacterWithEmbeddedAnimation(){
       }
     });
 
+    // Centrar y pegar al piso (1.8m alto aproximado)
     centerAndDropToFloor(obj, 1.8);
     modelRoot = obj;
     scene.add(modelRoot);
@@ -162,7 +176,7 @@ async function loadCharacterWithEmbeddedAnimation(){
     clips = obj.animations || [];
     mixer = new THREE.AnimationMixer(modelRoot);
 
-    // Popular selector de clips si hay varios
+    // Popular selector
     selClip.innerHTML = '';
     if (clips.length > 0){
       clips.forEach((c, i)=>{
@@ -179,17 +193,19 @@ async function loadCharacterWithEmbeddedAnimation(){
       opt.value = '-1';
       opt.textContent = '(sin clips)';
       selClip.appendChild(opt);
-      console.warn('[Anim] Este FBX no trae clips embebidos.');
       btnPlayPause.disabled = true;
       btnFaster.disabled = true;
       btnSlower.disabled = true;
     }
 
-    // Apuntar cámara al torso
+    // ajustar target de la cámara al centro del personaje (torso)
     const box = new THREE.Box3().setFromObject(modelRoot);
     const c = box.getCenter(new THREE.Vector3());
     orbit.target.set(c.x, Math.max(c.y, 1.2), c.z);
     orbit.update();
+
+    // una última redimensión por si la caja cambió el layout
+    requestAnimationFrame(() => resizeToContainer());
 
   } catch (e) {
     console.error('[Modelo] Error al cargar:', e);
@@ -228,7 +244,7 @@ function centerAndDropToFloor(root, targetHeight = null){
     root.scale.setScalar(s);
   }
 
-  // pegar al piso
+  // recalcular y pegar al piso
   const finalBox = new THREE.Box3().setFromObject(root);
   root.position.y -= finalBox.min.y;
 }
@@ -238,7 +254,7 @@ function tick(){
   if (mixer) mixer.update(dt);
   orbit.update();
 
-  if (useAnaglyph){
+  if (useAnaglyph && effect){
     effect.render(scene, camera);
   } else {
     renderer.render(scene, camera);
